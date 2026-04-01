@@ -1,0 +1,84 @@
+name: CI/CD to AKS
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+env:
+  ACR_NAME: ${{ secrets.ACR_NAME }}
+  AKS_CLUSTER: ${{ secrets.AKS_CLUSTER }}
+  AKS_RG: ${{ secrets.AKS_RG }}
+  AKS_SUBSCRIPTION: ${{ secrets.AKS_SUBSCRIPTION }}
+  IMAGE_BACKEND: ${{ secrets.ACR_NAME }}.azurecr.io/todo-backend:latest
+  IMAGE_FRONTEND: ${{ secrets.ACR_NAME }}.azurecr.io/todo-frontend:latest
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run backend tests (no tests yet)
+        run: |
+          cd backend
+          npm install
+          # npm test
+
+      - name: Run frontend tests (no tests yet)
+        run: |
+          cd frontend
+          npm install
+          # npm test
+
+      - name: Login to Azure CLI
+        uses: azure/login@v1
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+          subscription-id: ${{ env.AKS_SUBSCRIPTION }}
+
+      - name: Build backend image
+        run: |
+          cd backend
+          docker build -t ${{ env.IMAGE_BACKEND }} .
+
+      - name: Build frontend image
+        run: |
+          cd frontend
+          docker build -t ${{ env.IMAGE_FRONTEND }} .
+
+      - name: Login to ACR
+        run: |
+          echo ${{ secrets.ACR_PASSWORD }} | docker login ${{ env.ACR_NAME }}.azurecr.io --username ${{ secrets.ACR_USERNAME }} --password-stdin
+
+      - name: Push backend image to ACR
+        run: |
+          docker push ${{ env.IMAGE_BACKEND }}
+
+      - name: Push frontend image to ACR
+        run: |
+          docker push ${{ env.IMAGE_FRONTEND }}
+
+      - name: Get AKS credentials
+        run: |
+          az aks get-credentials --resource-group ${{ env.AKS_RG }} --name ${{ env.AKS_CLUSTER }} --overwrite-existing
+
+      - name: Deploy to AKS
+        run: |
+          kubectl set image deployment/todo-backend backend=${{ env.IMAGE_BACKEND }} --record
+          kubectl set image deployment/todo-frontend frontend=${{ env.IMAGE_FRONTEND }} --record
+
+      - name: Verify pods
+        run: |
+          kubectl rollout status deployment/todo-backend --timeout=120s
+          kubectl rollout status deployment/todo-frontend --timeout=120s
