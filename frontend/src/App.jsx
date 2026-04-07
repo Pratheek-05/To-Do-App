@@ -133,7 +133,7 @@ function App() {
           {loading ? (
             <div className="loading">Loading tasks...</div>
           ) : todos.length === 0 ? (
-            <div className="empty">You're all caught up! Add a new task to get started.</div>
+            <div className="e mpty">You're all caught up! Add a new task to get started.</div>
           ) : (
             todos.map((todo) => (
               <article key={todo.id} className={`todo-item ${todo.completed ? "done" : "pending"}`}>
